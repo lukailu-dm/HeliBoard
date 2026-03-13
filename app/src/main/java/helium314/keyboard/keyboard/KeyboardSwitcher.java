@@ -210,6 +210,12 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         final Keyboard oldKeyboard = keyboardView.getKeyboard();
         final Keyboard newKeyboard = mKeyboardLayoutSet.getKeyboard(keyboardId);
         keyboardView.setKeyboard(newKeyboard);
+        // show suggestion strip container only on alphabet keyboards
+        final boolean showPrimaryStrip = mLatinIME.hasSuggestionStripView()
+                && newKeyboard.mId.isAlphabetKeyboard();
+        final int primaryStripVisibility = showPrimaryStrip ? View.VISIBLE : View.GONE;
+        mStripContainer.setVisibility(primaryStripVisibility);
+        mSuggestionStripView.setVisibility(primaryStripVisibility);
         mCurrentInputView.setKeyboardTopPadding(newKeyboard.mTopPadding);
         keyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
         keyboardView.updateShortcutKey(mRichImm.isShortcutImeReady());
