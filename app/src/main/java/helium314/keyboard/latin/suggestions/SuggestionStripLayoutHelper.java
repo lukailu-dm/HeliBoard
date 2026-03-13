@@ -399,14 +399,19 @@ final class SuggestionStripLayoutHelper {
     private TextView layoutWord(final Context context, final int positionInStrip, final int width) {
         final TextView wordView = mWordViews.get(positionInStrip);
         final CharSequence word = wordView.getText();
-        if (positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable) {
-            // TODO: This "more suggestions hint" should have a nicely designed icon.
-            wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, mMoreSuggestionsHint);
-            // HACK: Align with other TextViews that have no compound drawables.
-            wordView.setCompoundDrawablePadding(-mMoreSuggestionsHint.getIntrinsicHeight());
-        } else {
-            wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
-        }
+        // Original behavior (kept for reference):
+        // if (positionInStrip == mCenterPositionInStrip && mMoreSuggestionsAvailable) {
+        //     // TODO: This "more suggestions hint" should have a nicely designed icon.
+        //     wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, mMoreSuggestionsHint);
+        //     // HACK: Align with other TextViews that have no compound drawables.
+        //     wordView.setCompoundDrawablePadding(-mMoreSuggestionsHint.getIntrinsicHeight());
+        // } else {
+        //     wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
+        // }
+        //
+        // New behavior: never show "more suggestions" hint under the center item.
+        wordView.setCompoundDrawablesWithIntrinsicBounds(null, null, null, null);
+        wordView.setCompoundDrawablePadding(0);
         // {@link StyleSpan} in a content description may cause an issue of TTS/TalkBack.
         // Use a simple {@link String} to avoid the issue.
         wordView.setContentDescription(

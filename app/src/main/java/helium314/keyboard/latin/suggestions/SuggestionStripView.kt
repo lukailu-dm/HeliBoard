@@ -417,25 +417,38 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 false
             }
         }
-        if (DebugFlags.DEBUG_ENABLED && (isShowingMoreSuggestionPanel || !showMoreSuggestions())) {
-            showSourceDict(wordView)
-            return true
-        }
-        return showMoreSuggestions()
-    }
+        // Original behavior (kept for reference):
+        // if (DebugFlags.DEBUG_ENABLED && (isShowingMoreSuggestionPanel || !showMoreSuggestions())) {
+        //     showSourceDict(wordView)
+        //     return true
+        // }
+        // return showMoreSuggestions()
 
-    private fun showMoreSuggestions(): Boolean {
-        if (suggestedWords.size() <= startIndexOfMoreSuggestions) {
-            return false
-        }
-        if (!moreSuggestionsView.show(
-                suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this
-        ))
-            return false
-        for (i in 0..<startIndexOfMoreSuggestions) {
-            wordViews[i].isPressed = false
+        // New behavior: do not open more suggestions panel on long press.
+        if (DebugFlags.DEBUG_ENABLED && isShowingMoreSuggestionPanel) {
+            showSourceDict(wordView)
         }
         return true
+    }
+
+    // Original implementation of more suggestions (kept for reference):
+    // private fun showMoreSuggestions(): Boolean {
+    //     if (suggestedWords.size() <= startIndexOfMoreSuggestions) {
+    //         return false
+    //     }
+    //     if (!moreSuggestionsView.show(
+    //             suggestedWords, startIndexOfMoreSuggestions, moreSuggestionsContainer, layoutHelper, this
+    //     ))
+    //         return false
+    //     for (i in 0 until startIndexOfMoreSuggestions) {
+    //         wordViews[i].isPressed = false
+    //     }
+    //     return true
+    // }
+
+    // New behavior: disable more suggestions panel completely.
+    private fun showMoreSuggestions(): Boolean {
+        return false
     }
 
     private fun showSourceDict(wordView: TextView) {
