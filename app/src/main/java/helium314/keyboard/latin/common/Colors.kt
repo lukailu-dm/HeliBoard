@@ -239,6 +239,25 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
                 else keyStateList
 
         } else {
+            // 旧实现（保留为注释，方便以后还原）：
+            // backgroundStateList =
+            //     if (!isNight) pressedStateList(adjustedFunctionalKey, background)
+            //     else pressedStateList(adjustedKeyBackground, background)
+            // keyStateList =
+            //     if (!isNight) pressedStateList(adjustedFunctionalKey, Color.TRANSPARENT)
+            //     else pressedStateList(functionalKey, Color.TRANSPARENT)
+            // functionalKeyStateList =
+            //     if (themeStyle == STYLE_HOLO) pressedStateList(functionalKey, Color.TRANSPARENT)
+            //     else keyStateList
+            // actionKeyStateList =
+            //     if (themeStyle == STYLE_HOLO) pressedStateList(accent, Color.TRANSPARENT)
+            //     else if (!isNight) pressedStateList(gesture, accent)
+            //     else pressedStateList(doubleAdjustedAccent, accent)
+            // spaceBarStateList =
+            //     if (!isNight) pressedStateList(gesture, adjustedFunctionalKey)
+            //     else pressedStateList(adjustedKeyBackground, spaceBar)
+
+            // 新实现：普通按键无边框，但功能键 / 空格 / 动作键保留边框
             // need to set color to background if key borders are disabled, or there will be ugly keys
             backgroundStateList =
                 if (!isNight) pressedStateList(adjustedFunctionalKey, background)
@@ -248,18 +267,20 @@ class DynamicColors(context: Context, override val themeStyle: String, override 
                 if (!isNight) pressedStateList(adjustedFunctionalKey, Color.TRANSPARENT)
                 else pressedStateList(functionalKey, Color.TRANSPARENT)
 
+            // 功能键（模式切换、表情等）：始终使用实体背景，从而看起来有边框
             functionalKeyStateList =
-                if (themeStyle == STYLE_HOLO) pressedStateList(functionalKey, Color.TRANSPARENT)
-                else keyStateList
+                if (!isNight) pressedStateList(doubleAdjustedFunctionalKey, functionalKey)
+                else pressedStateList(functionalKey, doubleAdjustedKeyBackground)
 
+            // 动作键（Done/Go/Search 等）：同样保持有边框
             actionKeyStateList =
-                if (themeStyle == STYLE_HOLO) pressedStateList(accent, Color.TRANSPARENT)
-                else if (!isNight) pressedStateList(gesture, accent)
+                if (!isNight) pressedStateList(gesture, accent)
                 else pressedStateList(doubleAdjustedAccent, accent)
 
+            // 空格键：使用与开启边框时相同的状态表
             spaceBarStateList =
-                if (!isNight) pressedStateList(gesture, adjustedFunctionalKey)
-                else pressedStateList(adjustedKeyBackground, spaceBar)
+                if (themeStyle == STYLE_HOLO) pressedStateList(spaceBar, spaceBar)
+                else functionalKeyStateList
         }
         keyTextFilter = colorFilter(keyText)
 
@@ -451,10 +472,22 @@ class DefaultColors (
             spaceBarStateList = if (themeStyle == STYLE_HOLO) pressedStateList(spaceBar, spaceBar)
                 else pressedStateList(brightenOrDarken(spaceBar, true), spaceBar)
         } else {
+            // 旧实现（保留为注释，方便以后还原）：
+            // backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
+            // keyStateList = pressedStateList(keyBackground, Color.TRANSPARENT)
+            // functionalKeyStateList = keyStateList
+            // actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
+            //     else pressedStateList(brightenOrDarken(accent, true), accent)
+            // spaceBarStateList = pressedStateList(brightenOrDarken(spaceBar, true), spaceBar)
+
+            // 新实现：字母键无边框，功能键 / 动作键 / 空格键保持有边框
             // need to set color to background if key borders are disabled, or there will be ugly keys
             backgroundStateList = pressedStateList(brightenOrDarken(background, true), background)
             keyStateList = pressedStateList(keyBackground, Color.TRANSPARENT)
-            functionalKeyStateList = keyStateList
+
+            // 功能键：使用实体背景
+            functionalKeyStateList = pressedStateList(brightenOrDarken(functionalKey, true), functionalKey)
+
             actionKeyStateList = if (themeStyle == STYLE_HOLO) functionalKeyStateList
                 else pressedStateList(brightenOrDarken(accent, true), accent)
             spaceBarStateList = pressedStateList(brightenOrDarken(spaceBar, true), spaceBar)

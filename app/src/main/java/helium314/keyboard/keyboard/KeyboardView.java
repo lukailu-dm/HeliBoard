@@ -40,12 +40,16 @@ import helium314.keyboard.latin.settings.Settings;
 import helium314.keyboard.latin.suggestions.MoreSuggestions;
 import helium314.keyboard.latin.suggestions.MoreSuggestionsView;
 import helium314.keyboard.latin.utils.TypefaceUtils;
+import helium314.keyboard.latin.utils.ToolbarKey;
+import helium314.keyboard.latin.utils.ToolbarUtilsKt;
 
 import java.util.HashSet;
 
 /** A view that renders a virtual {@link Keyboard}. */
 // todo: this ThemeStyle-dependent stuff really should not be in here!
 public class KeyboardView extends View {
+    private static final String TAG = "KeyboardView";
+
     // XML attributes
     private final KeyVisualAttributes mKeyVisualAttributes;
     // Default keyLabelFlags from {@link KeyboardTheme}.
@@ -341,13 +345,63 @@ public class KeyboardView extends View {
         params.mAnimAlpha = Constants.Color.ALPHA_OPAQUE;
 
         if (!key.isSpacer()) {
-            final Drawable background = key.selectBackgroundDrawable(
-                    mKeyBackground, mFunctionalKeyBackground, mSpacebarBackground, mActionKeyBackground);
+            final Drawable background = selectBackgroundDrawableForKey(key);
             onDrawKeyBackground(key, canvas, background);
         }
         onDrawKeyTopVisuals(key, canvas, paint, params);
 
         canvas.translate(-keyDrawX, -keyDrawY);
+    }
+
+    /**
+     * Select background drawable for a key.
+     *
+     * 在关闭「按键边框」时，默认所有功能键都会使用无边框样式。
+     * 为了只让指定的几个键（符号切换键 ?123 / ABC / =\<、空格、表情键、Done 等动作键）
+     * 仍然保持「有边框」的外观，这里只对这些键保留功能 / 动作 / 空格背景，
+     * 其它功能键则退回到普通按键的背景。
+     */
+    @NonNull
+    private Drawable selectBackgroundDrawableForKey(@NonNull final Key key) {
+        Drawable keyBackground = mKeyBackground;
+        Drawable functionalBackground = mFunctionalKeyBackground;
+        Drawable spacebarBackground = mSpacebarBackground;
+        Drawable actionKeyBackground = mActionKeyBackground;
+
+        if (!mColors.getHasKeyBorders()) {
+            // 只给「始终需要边框」的少数几个键保留功能 / 动作 / 空格背景
+            boolean alwaysBorder = isAlwaysBorderKey(key);
+            if (!alwaysBorder) {
+                // 其它功能键 / 动作键在无边框模式下退回到普通键背景（透明底）
+                if (key.hasFunctionalBackground()) {
+                    functionalBackground = mKeyBackground;
+                }
+                if (key.hasActionKeyBackground()) {
+                    actionKeyBackground = mKeyBackground;
+                }
+            } else {
+                // 对于空格键：无边框主题下强制使用功能键背景，让矩形键帽明显可见
+                if (key.getBackgroundType() == Key.BACKGROUND_TYPE_SPACEBAR) {
+                    spacebarBackground = mFunctionalKeyBackground;
+                }
+            }
+            // 调试：可能为表情键或功能键时打印，便于排查表情键无背景
+            // int code = key.getCode();
+            // String iconName = key.getIconName();
+            // boolean maybeEmoji = (code == KeyCode.EMOJI) || (iconName != null && iconName.contains("emoji"));
+            // if (maybeEmoji || key.hasFunctionalBackground() || key.hasActionKeyBackground()) {
+            //     String bgUsed = key.hasActionKeyBackground() ? "action" : key.hasFunctionalBackground() ? "functional" : key.getBackgroundType() == Key.BACKGROUND_TYPE_SPACEBAR ? "spacebar" : "normal";
+            //     if (!alwaysBorder && (key.hasFunctionalBackground() || key.hasActionKeyBackground())) {
+            //         bgUsed = "keyBackground(no border)";
+            //     }
+            //     Log.d(TAG, "selectBg: label=\"" + key.getLabel() + "\" code=" + code + " icon=" + iconName
+            //             + " bgType=" + key.getBackgroundType() + " hasFunc=" + key.hasFunctionalBackground()
+            //             + " hasAction=" + key.hasActionKeyBackground() + " alwaysBorder=" + alwaysBorder + " => " + bgUsed);
+            // }
+        }
+
+        return key.selectBackgroundDrawable(
+                keyBackground, functionalBackground, spacebarBackground, actionKeyBackground);
     }
 
     // Draw key background.
@@ -356,7 +410,10 @@ public class KeyboardView extends View {
         final int keyWidth = key.getDrawWidth();
         final int keyHeight = key.getHeight();
         final int bgWidth, bgHeight, bgX, bgY;
-        if (key.needsToKeepBackgroundAspectRatio(mDefaultKeyLabelFlags)
+        // 无边框主题下仅对表情键强制整键绘制，避免因 KEEP_BACKGROUND_ASPECT_RATIO 只画一小块；其他键不受影响。
+        final boolean forceFullKeyBackground = !mColors.getHasKeyBorders() && isEmojiKey(key);
+        if (!forceFullKeyBackground
+                && key.needsToKeepBackgroundAspectRatio(mDefaultKeyLabelFlags)
                 // HACK: To disable expanding normal/functional key background.
                 && !key.hasCustomActionLabel()) {
             bgWidth = (int) (background.getIntrinsicWidth() * mIconScaleFactor);
@@ -374,6 +431,46 @@ public class KeyboardView extends View {
         canvas.translate(bgX, bgY);
         background.draw(canvas);
         canvas.translate(-bgX, -bgY);
+    }
+
+    /** 是否为表情键（用于 forceFullKeyBackground 等仅针对表情键的逻辑）。 */
+    private boolean isEmojiKey(@NonNull final Key key) {
+        if (key.getCode() == KeyCode.EMOJI) {
+            return true;
+        }
+        String label = key.getLabel();
+        String iconName = key.getIconName();
+        String emojiToolbarLabel = ToolbarUtilsKt.getToolbarKeyStrings().get(ToolbarKey.EMOJI);
+        if (label != null && emojiToolbarLabel != null && label.equals(emojiToolbarLabel)) {
+            return true;
+        }
+        return iconName != null && iconName.contains("emoji");
+    }
+
+    /**
+     * 当前主题关闭「按键边框」时，哪些键仍然应当保持有边框效果。
+     *
+     * 包括：
+     * - 布局切换键：?123 / ABC / =\<（对应 KeyCode.SYMBOL / ALPHA / SYMBOL_ALPHA）
+     * - 空格键
+     * - 表情键（KeyCode.EMOJI 或 label/icon 为工具栏表情键）
+     * - 动作键（Done / Go / Search 等，使用 action 背景的按键）
+     */
+    private boolean isAlwaysBorderKey(@NonNull final Key key) {
+        final int code = key.getCode();
+        if (code == KeyCode.SYMBOL || code == KeyCode.ALPHA || code == KeyCode.SYMBOL_ALPHA || code == KeyCode.SHIFT) {
+            return true;
+        }
+        if (isEmojiKey(key)) {
+            return true;
+        }
+        if (key.getBackgroundType() == Key.BACKGROUND_TYPE_SPACEBAR) {
+            return true;
+        }
+        if (key.hasActionKeyBackground()) {
+            return true;
+        }
+        return false;
     }
 
     // Draw key top visuals.
