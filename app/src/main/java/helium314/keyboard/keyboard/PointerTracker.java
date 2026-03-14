@@ -150,6 +150,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private boolean mKeyboardLayoutHasBeenChanged;
     private int keyboardChangeOccupiedHeightDifference;
 
+    private static long sLastLayoutSwitchTime = 0;
+    private static final long LAYOUT_SWITCH_SLIDE_IGNORE_MS = 300;
+
     // true if this pointer is no longer triggering any action because it has been canceled.
     private boolean mIsTrackingForActionDisabled;
 
@@ -385,6 +388,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         mKeyboard = keyboard;
         // Mark that keyboard layout has been changed.
         mKeyboardLayoutHasBeenChanged = true;
+        sLastLayoutSwitchTime = SystemClock.uptimeMillis();
         final int keyWidth = mKeyboard.mMostCommonKeyWidth;
         final int keyHeight = mKeyboard.mMostCommonKeyHeight;
         mBatchInputArbiter.setKeyboardGeometry(keyWidth, mKeyboard.mOccupiedHeight);
@@ -985,6 +989,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final Key newKey = onMoveKey(x, y);
         final int lastX = mLastX;
         final int lastY = mLastY;
+
+        if (SystemClock.uptimeMillis() - sLastLayoutSwitchTime < LAYOUT_SWITCH_SLIDE_IGNORE_MS) {
+            onMoveToNewKey(newKey, x, y);
+            return;
+        }
 
         if (sGestureEnabler.shouldHandleGesture()) {
             // Register move event on gesture tracker.
