@@ -210,12 +210,14 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         final Keyboard oldKeyboard = keyboardView.getKeyboard();
         final Keyboard newKeyboard = mKeyboardLayoutSet.getKeyboard(keyboardId);
         keyboardView.setKeyboard(newKeyboard);
-        // show suggestion strip container only on alphabet keyboards
+        // Show suggestion strip only on alphabet keyboards. When hiding, use INVISIBLE so the
+        // strip keeps its height and the keyboard does not move vertically.
         final boolean showPrimaryStrip = mLatinIME.hasSuggestionStripView()
                 && newKeyboard.mId.isAlphabetKeyboard();
-        final int primaryStripVisibility = showPrimaryStrip ? View.VISIBLE : View.GONE;
+        final int primaryStripVisibility = showPrimaryStrip ? View.VISIBLE : View.INVISIBLE;
         mStripContainer.setVisibility(primaryStripVisibility);
         mSuggestionStripView.setVisibility(primaryStripVisibility);
+        updateStripTouchPassthrough(showPrimaryStrip);
         mCurrentInputView.setKeyboardTopPadding(newKeyboard.mTopPadding);
         keyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
         keyboardView.updateShortcutKey(mRichImm.isShortcutImeReady());
@@ -332,8 +334,10 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             @NonNull final SettingsValues settingsValues,
             @NonNull final KeyboardSwitchState toggleState) {
         final int visibility = isImeSuppressedByHardwareKeyboard(settingsValues, toggleState) ? View.GONE : View.VISIBLE;
-        final int stripVisibility = mLatinIME.hasSuggestionStripView()? View.VISIBLE : View.GONE;
+        final boolean showStrip = mLatinIME.hasSuggestionStripView();
+        final int stripVisibility = showStrip ? View.VISIBLE : View.GONE;
         mStripContainer.setVisibility(stripVisibility);
+        updateStripTouchPassthrough(showStrip);
         PointerTracker.switchTo(mKeyboardView);
         mKeyboardView.setVisibility(visibility);
         // The visibility of {@link #mKeyboardView} must be aligned with {@link #MainKeyboardFrame}.
@@ -362,6 +366,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mKeyboardView.setVisibility(View.GONE);
         mSuggestionStripView.setVisibility(View.GONE);
         mStripContainer.setVisibility(getSecondaryStripVisibility());
+        updateStripTouchPassthrough(mStripContainer.getVisibility() == View.VISIBLE);
         mClipboardStripScrollView.setVisibility(View.GONE);
         mEmojiTabStripView.setVisibility(View.VISIBLE);
         mClipboardHistoryView.setVisibility(View.GONE);
@@ -384,6 +389,7 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
         mEmojiTabStripView.setVisibility(View.GONE);
         mSuggestionStripView.setVisibility(View.GONE);
         mStripContainer.setVisibility(getSecondaryStripVisibility());
+        updateStripTouchPassthrough(mStripContainer.getVisibility() == View.VISIBLE);
         mClipboardStripScrollView.post(() -> mClipboardStripScrollView.fullScroll(HorizontalScrollView.FOCUS_RIGHT));
         mClipboardStripScrollView.setVisibility(View.VISIBLE);
         mEmojiPalettesView.setVisibility(View.GONE);
@@ -407,6 +413,17 @@ public final class KeyboardSwitcher implements KeyboardState.SwitchActions {
             Log.d(TAG, "toggleNumpad");
         }
         mState.toggleNumpad(withSliding, autoCapsFlags, recapitalizeMode, forceReturnToAlpha, true);
+    }
+
+    /** When strip is invisible, let touches fall through; when visible, let children handle touches normally. */
+    private void updateStripTouchPassthrough(final boolean stripVisible) {
+        if (mStripContainer == null) return;
+        if (stripVisible) {
+            mStripContainer.setOnTouchListener(null);
+        } else {
+            mStripContainer.setOnTouchListener((v, event) -> false);
+            mStripContainer.setClickable(false);
+        }
     }
 
     public enum KeyboardSwitchState {

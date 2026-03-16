@@ -9,10 +9,29 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
+
     <include
         android:id="@+id/fakeToast"
         layout="@layout/fake_toast" />
-    <include
-        android:id="@+id/main_keyboard_frame"
-        layout="@layout/main_keyboard_frame" />
+
+    <!-- Host suggestion strip and keyboard frame in a vertical group anchored to the bottom.
+         strip_container sits above the keyboard; using INVISIBLE instead of GONE will keep height
+         without moving the keyboard, and because it is outside main_keyboard_frame its area won't
+         show the keyboard background when hidden. -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical">
+
+        <include
+            android:id="@+id/strip_container"
+            layout="@layout/strip_container" />
+
+        <include
+            android:id="@+id/main_keyboard_frame"
+            layout="@layout/main_keyboard_frame" />
+
+    </LinearLayout>
+
 </helium314.keyboard.latin.InputView>
